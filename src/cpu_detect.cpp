@@ -1,5 +1,8 @@
 #include "nibblx/types.hpp"
 #include <thread>
+#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
+#include <intrin.h>
+#endif
 
 namespace nibblx {
 
@@ -21,6 +24,23 @@ CpuFeatures detect_cpu_features() {
         f.has_avx2 = true;
     }
 #endif
+#elif defined(_MSC_VER)
+    int info0[4] = {0, 0, 0, 0};
+    __cpuid(info0, 0);
+    if (info0[0] >= 7) {
+        int info7[4] = {0, 0, 0, 0};
+        __cpuidex(info7, 7, 0);
+#if defined(__AVX512F__) && defined(__AVX512BW__)
+        if ((info7[1] & (1 << 16)) && (info7[1] & (1 << 30))) {
+            f.has_avx512 = true;
+        }
+#endif
+#if defined(__AVX2__)
+        if (info7[1] & (1 << 5)) {
+            f.has_avx2 = true;
+        }
+#endif
+    }
 #endif
     if (f.has_avx512) {
         f.best_isa = ISA::AVX512;

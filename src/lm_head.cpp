@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <array>
+#include <bit>
 
 #if defined(__AVX2__) || defined(__AVX512F__)
 #include <immintrin.h>
@@ -29,13 +30,7 @@ inline float bf16_to_fp32(uint16_t b) noexcept {
 }
 
 inline int popcnt64(uint64_t x) noexcept {
-#if defined(__GNUC__) || defined(__clang__)
-    return __builtin_popcountll(x);
-#else
-    int c = 0;
-    while (x) { x &= (x - 1); ++c; }
-    return c;
-#endif
+    return std::popcount(x);
 }
 
 inline float next_uniform_f32(uint64_t& state) noexcept {

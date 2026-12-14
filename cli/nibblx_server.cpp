@@ -6,6 +6,7 @@
 #include <ws2tcpip.h>
 using sock_t = SOCKET;
 #define NBLX_CLOSE_SOCK closesocket
+#define NBLX_INVALID_SOCK INVALID_SOCKET
 #else
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -13,8 +14,10 @@ using sock_t = SOCKET;
 #include <unistd.h>
 using sock_t = int;
 #define NBLX_CLOSE_SOCK ::close
+#define NBLX_INVALID_SOCK (-1)
 #endif
 
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -114,7 +117,7 @@ void send_http(sock_t fd, int status, const char* status_text, const std::string
         "Access-Control-Allow-Origin: *\r\n"
         "Content-Length: " + std::to_string(json_body.size()) + "\r\n"
         "Connection: close\r\n\r\n" + json_body;
-    ssize_t sent = 0;
+    std::ptrdiff_t sent = 0;
     while (static_cast<size_t>(sent) < resp.size()) {
         auto n = ::send(fd, resp.data() + sent, static_cast<int>(resp.size() - static_cast<size_t>(sent)), 0);
         if (n <= 0) break;
@@ -168,7 +171,7 @@ int main(int argc, char** argv) {
     WSADATA wsa{}; WSAStartup(MAKEWORD(2, 2), &wsa);
 #endif
     sock_t server_fd = ::socket(AF_INET, SOCK_STREAM, 0);
-    if (server_fd < 0) {
+    if (server_fd == NBLX_INVALID_SOCK) {
         std::perror("socket");
         return 1;
     }
@@ -197,11 +200,11 @@ int main(int argc, char** argv) {
 
     while (true) {
         sock_t cfd = ::accept(server_fd, nullptr, nullptr);
-        if (cfd < 0) continue;
+        if (cfd == NBLX_INVALID_SOCK) continue;
 
         std::string req;
         char buf[4096];
-        ssize_t n = ::recv(cfd, buf, sizeof(buf), 0);
+        std::ptrdiff_t n = ::recv(cfd, buf, sizeof(buf), 0);
         if (n > 0) req.assign(buf, static_cast<size_t>(n));
 
         if (req.rfind("GET /health", 0) == 0) {
