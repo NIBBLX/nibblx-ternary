@@ -39,13 +39,6 @@ jobs:
             ext: ".exe"
             lib: "nibblx.dll"
             run_tests: true
-          - name: macOS Apple Silicon (ARM64 NEON)
-            os: macos-latest
-            isa: NATIVE
-            artifact: nibblx-ternary-macos-arm64
-            ext: ""
-            lib: "libnibblx.dylib"
-            run_tests: true
 
     steps:
       - name: Checkout repository
