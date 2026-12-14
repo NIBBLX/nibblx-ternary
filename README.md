@@ -169,3 +169,7 @@ No — NIBBLX-Ternary is purpose-built for native 1.58-bit ternary architectures
 ---
 
 See `ARCHITECTURE.md`, `BENCHMARKS.md`, and `BLUEPRINT_v2.md` for deep-dive implementation details.
+
+## License
+
+Licensed under the **Apache License 2.0** — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Free for personal, research, mobile, and commercial use with attribution to **NIBBLX**.
