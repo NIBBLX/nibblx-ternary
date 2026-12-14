@@ -40,7 +40,7 @@ jobs:
             lib: "nibblx.dll"
             run_tests: true
           - name: macOS Apple Silicon (ARM64 NEON)
-            os: macos-14
+            os: macos-latest
             isa: NATIVE
             artifact: nibblx-ternary-macos-arm64
             ext: ""
