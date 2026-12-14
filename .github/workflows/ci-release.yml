@@ -1,0 +1,118 @@
+name: CI & Multi-OS Release Binaries
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64 (AVX2 Portable)
+            os: ubuntu-latest
+            isa: AVX2
+            artifact: nibblx-ternary-linux-x86_64-avx2
+            ext: ""
+            lib: "libnibblx.so"
+            run_tests: true
+          - name: Linux x86_64 (AVX-512)
+            os: ubuntu-latest
+            isa: AVX512
+            artifact: nibblx-ternary-linux-x86_64-avx512
+            ext: ""
+            lib: "libnibblx.so"
+            run_tests: false
+          - name: Windows x86_64 (AVX2 Portable)
+            os: windows-latest
+            isa: AVX2
+            artifact: nibblx-ternary-windows-x86_64-avx2
+            ext: ".exe"
+            lib: "nibblx.dll"
+            run_tests: true
+          - name: macOS Apple Silicon (ARM64 NEON)
+            os: macos-14
+            isa: NATIVE
+            artifact: nibblx-ternary-macos-arm64
+            ext: ""
+            lib: "libnibblx.dylib"
+            run_tests: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DNIBBLX_ISA=${{ matrix.isa }}
+
+      - name: Build all targets
+        run: cmake --build build --config Release --parallel
+
+      - name: Run 8/8 Bit-Exact Unit Tests
+        if: matrix.run_tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package release binaries (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir -p "dist/${{ matrix.artifact }}"
+          cp build/nibblx_cli build/nibblx_server build/nibblx_bench build/nibblx_tests "build/${{ matrix.lib }}" "dist/${{ matrix.artifact }}/"
+          cp include/nibblx/c_api.h README.md "dist/${{ matrix.artifact }}/"
+          cp -r tools scripts "dist/${{ matrix.artifact }}/"
+          tar -czf "${{ matrix.artifact }}.tar.gz" -C dist "${{ matrix.artifact }}"
+
+      - name: Package release binaries (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "dist/${{ matrix.artifact }}" | Out-Null
+          Copy-Item "build/Release/nibblx_cli.exe","build/Release/nibblx_server.exe","build/Release/nibblx_bench.exe","build/Release/nibblx_tests.exe","build/Release/nibblx.dll" "dist/${{ matrix.artifact }}/"
+          Copy-Item "include/nibblx/c_api.h","README.md" "dist/${{ matrix.artifact }}/"
+          Copy-Item -Recurse "tools","scripts" "dist/${{ matrix.artifact }}/"
+          Compress-Archive -Path "dist/${{ matrix.artifact }}" -DestinationPath "${{ matrix.artifact }}.zip"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            ${{ matrix.artifact }}.tar.gz
+            ${{ matrix.artifact }}.zip
+
+  linux-asan-ubsan:
+    name: Linux ASan + UBSan 6-Gate Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run full 6-gate verification (Release + ASan/UBSan + Smoke + C-ABI)
+        run: bash verify_all.sh
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [ build-and-test, linux-asan-ubsan ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release_assets/*

@@ -1,0 +1,15 @@
+build/
+build_*/
+*.nblx
+*.ntok
+*.gguf
+*.o
+*.so
+*.dylib
+*.dll
+*.exe
+*.zip
+*.tar.gz
+__pycache__/
+*.pyc
+.DS_Store
